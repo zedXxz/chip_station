@@ -1,0 +1,58 @@
+{
+  "schema_version": "1.0",
+  "runtime_id": "msys2-ucrt64-tcl-8.6.18-win-x64",
+  "platform": "win-x64",
+  "architecture": "x86_64",
+  "install_subdir": "bin/runtime/win-x64",
+  "executable": "bin/tclsh.exe",
+  "required_files": [
+    "bin/tclsh.exe",
+    "bin/tcl86.dll",
+    "bin/zlib1.dll",
+    "lib/tcl8.6/init.tcl",
+    "lib/tcl8/8.6/http-2.9.9.tm"
+  ],
+  "packages": [
+    {
+      "name": "mingw-w64-ucrt-x86_64-tcl",
+      "version": "8.6.18-1",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-tcl-8.6.18-1-any.pkg.tar.zst",
+      "sha256": "0c3a50ea5be8c5190e58a1fdc46c09f8113ad1b855745875646b7a78a02215df",
+      "license": "Tcl/Tk BSD-style",
+      "license_url": "https://tcl-lang.org/software/tcltk/license.html",
+      "include_prefixes": [
+        "ucrt64/bin/tcl86.dll",
+        "ucrt64/bin/tclsh.exe",
+        "ucrt64/bin/tclsh86.exe",
+        "ucrt64/lib/tcl8/",
+        "ucrt64/lib/tcl8.6/"
+      ]
+    },
+    {
+      "name": "mingw-w64-ucrt-x86_64-zlib",
+      "version": "1.4-2",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-zlib-1.4-2-any.pkg.tar.zst",
+      "sha256": "172541cf5e2391a402f092104988699b0163129d22be1d6b4b201bfb84af6fcf",
+      "license": "Zlib",
+      "license_url": "https://zlib.net/zlib_license.html",
+      "include_prefixes": [
+        "ucrt64/bin/zlib1.dll",
+        "ucrt64/share/licenses/zlib/"
+      ]
+    }
+  ],
+  "capabilities": [
+    "tclsh_execution",
+    "info_complete",
+    "isolated_proc_testing",
+    "mocked_eda_command_testing",
+    "dual_copy_output_and_exit_code_comparison"
+  ],
+  "non_capabilities": [
+    "innovus_command_existence",
+    "innovus_parameter_validation",
+    "innovus_database_behavior",
+    "innovus_warning_or_error_signoff",
+    "timing_drc_lvs_ir_em_signoff"
+  ]
+}

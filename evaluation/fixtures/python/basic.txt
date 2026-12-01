@@ -1,0 +1,19 @@
+# 本文件为同名脚本的阅读副本，代码与原文件完全一致，仅注释为中文且更详细。
+#!/usr/bin/env python3
+# 基础 Python 样例使用 AST 比较代码，并验证字符串中的 # 不会被误认为注释。
+
+
+# calculate 接收整数序列，返回元素总和及包含井号的固定标签，不读写外部文件。
+def calculate(values):
+    return sum(values), "a#b"
+
+
+# main 使用固定输入执行计算，输出稳定结果并以返回码 0 表示成功。
+def main():
+    total, label = calculate([1, 2, 3])
+    print(f"PYTHON_BASIC_OK total={total} label={label}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

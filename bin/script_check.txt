@@ -1,0 +1,353 @@
+# 本文件为同名脚本的阅读副本，代码与原文件完全一致，仅注释为中文且更详细。
+#!/usr/bin/env python3
+# 芯站本地脚本验证命令行，仅依赖 Python 标准库；Tcl 使用随包便携运行时，Shell 需要 bash。
+# 自检：python3 bin/script_check.py self-test [--output evaluation/results/local-validation.json]。
+# 单文件：run --language tcl|python|shell --mode execute|complete [--expect-exit N] [--stdout-contains TEXT] [--eda-required] FILE。
+# 双文件：dual --language tcl|python|shell [--expect-exit N] [--stdout-contains TEXT] [--eda-required] ORIGINAL COPY。
+# execute 实际执行；complete 仅检查 Tcl 完整性、Python 编译或 bash -n。
+# Python 双文件比较 AST；Tcl 由 tclsh 按完整命令边界归一化；Shell 结合解析与行为比较。
+# --eda-required 在本地通过后仍返回 BLOCKED_EDA；除显式输出 JSON 报告外不写入文件。
+import argparse
+import ast
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parent.parent
+MANIFEST_PATH = ROOT / "evaluation" / "runtime-manifest.json"
+FIXTURE_ROOT = ROOT / "evaluation" / "fixtures"
+CASES_PATH = FIXTURE_ROOT / "cases.json"
+TCL_COMPLETE = r'''set channel [open $env(CHIP_SCRIPT) r]
+fconfigure $channel -encoding utf-8
+set source [read $channel]
+close $channel
+set complete [info complete $source]
+puts "complete=$complete"
+exit [expr {$complete ? 0 : 2}]
+'''
+TCL_COMPARE = r'''proc normalize_source {source} {
+    set normalized ""
+    set buffer ""
+    set at_command_start 1
+    foreach line [split $source "\n"] {
+        if {$at_command_start && [regexp {^\s*#} $line]} {
+            continue
+        }
+        append buffer $line "\n"
+        append normalized $line "\n"
+        if {[info complete $buffer]} {
+            set buffer ""
+            set at_command_start 1
+        } else {
+            set at_command_start 0
+        }
+    }
+    return $normalized
+}
+proc read_source {path} {
+    set channel [open $path r]
+    fconfigure $channel -encoding utf-8
+    set source [read $channel]
+    close $channel
+    return $source
+}
+set left [normalize_source [read_source $env(CHIP_LEFT)]]
+set right [normalize_source [read_source $env(CHIP_RIGHT)]]
+if {$left eq $right} {
+    puts "code_equal=1"
+    exit 0
+}
+puts "code_equal=0"
+exit 3
+'''
+
+
+# load_manifest 读取与运行时引导器共用的固定版本清单。
+def load_manifest():
+    return json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+
+
+# tclsh_path 检查便携 Tcl 的解释器、DLL 和脚本库，安装不完整时拒绝执行。
+def tclsh_path():
+    manifest = load_manifest()
+    base = ROOT / manifest["install_subdir"]
+    missing = [name for name in manifest["required_files"] if not (base / name).is_file()]
+    if missing:
+        raise RuntimeError("Portable Tcl runtime is incomplete: " + ", ".join(missing))
+    return base / manifest["executable"]
+
+
+# clipped 限制报告中的单段输出长度，保留诊断前缀并标记截断，避免大日志淹没结果。
+def clipped(text, limit=12000):
+    if len(text) <= limit:
+        return text
+    return text[:limit] + "\n[output truncated]"
+
+
+# run_process 不经过 shell 执行有界子进程，统一记录命令、退出码、stdout 和 stderr。
+def run_process(command, timeout=30, input_text=None, extra_env=None):
+    env = os.environ.copy()
+    if extra_env:
+        env.update(extra_env)
+    result = subprocess.run(
+        [str(item) for item in command],
+        input=input_text,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        capture_output=True,
+        timeout=timeout,
+        env=env,
+        check=False,
+    )
+    return {
+        "command": [str(item) for item in command],
+        "returncode": result.returncode,
+        "stdout": clipped(result.stdout),
+        "stderr": clipped(result.stderr),
+    }
+
+
+# interpreter 显式选择 Tcl、Python 或 bash；缺少 bash 时如实报错，不改用 cmd 替代。
+def interpreter(language):
+    if language == "tcl":
+        return tclsh_path()
+    if language == "python":
+        return Path(sys.executable)
+    bash = shutil.which("bash")
+    if not bash:
+        raise RuntimeError("bash is unavailable for Shell validation")
+    return Path(bash)
+
+
+# static_check 只检查完整性或可编译性，不执行被测代码；三种语言保留各自的实际诊断结果。
+def static_check(language, path, timeout):
+    path = Path(path).resolve()
+    if language == "python":
+        try:
+            compile(path.read_text(encoding="utf-8"), str(path), "exec")
+            return {"returncode": 0, "stdout": "syntax_ok=1", "stderr": "", "command": ["python-compile", str(path)]}
+        except SyntaxError as exc:
+            return {"returncode": 2, "stdout": "syntax_ok=0", "stderr": str(exc), "command": ["python-compile", str(path)]}
+    if language == "tcl":
+        executable = tclsh_path()
+        env = {"CHIP_SCRIPT": str(path)}
+        return run_process([executable], timeout, TCL_COMPLETE, env)
+    return run_process([interpreter("shell"), "-n", path], timeout)
+
+
+# execute_script 验证文件存在后使用指定语言运行，不隐式改变工作目录。
+def execute_script(language, path, timeout):
+    path = Path(path).resolve()
+    if not path.is_file():
+        raise RuntimeError("Script does not exist: " + str(path))
+    return run_process([interpreter(language), path], timeout)
+
+
+# evaluate_result 同时核对预期退出码和可选 stdout 内容，原始执行结果始终保留。
+def evaluate_result(result, expected_exit, stdout_contains):
+    passed = result["returncode"] == expected_exit
+    if stdout_contains:
+        passed = passed and stdout_contains in result["stdout"]
+    return passed
+
+
+# run_single 执行单文件验证；EDA 必需时，本地通过也只能标记 BLOCKED_EDA。
+def run_single(language, path, mode, expected_exit, stdout_contains, timeout, eda_required=False):
+    result = static_check(language, path, timeout) if mode == "complete" else execute_script(language, path, timeout)
+    passed = evaluate_result(result, expected_exit, stdout_contains)
+    status = "PASS_LOCAL" if passed else "FAIL"
+    if passed and eda_required:
+        status = "BLOCKED_EDA"
+    return {
+        "status": status,
+        "language": language,
+        "mode": mode,
+        "path": str(Path(path).resolve()),
+        "expected_exit": expected_exit,
+        "stdout_contains": stdout_contains,
+        "result": result,
+        "scope": "local_only_eda_not_run" if eda_required else "local_requested_mode_only",
+    }
+
+
+# compare_python 使用 AST 比较代码，注释变化不影响结果，字符串中的 # 保持为代码数据。
+def compare_python(original, copy):
+    left = ast.dump(ast.parse(Path(original).read_text(encoding="utf-8")), include_attributes=False)
+    right = ast.dump(ast.parse(Path(copy).read_text(encoding="utf-8")), include_attributes=False)
+    return {"equal": left == right, "method": "python_ast", "detail": "AST equality"}
+
+
+# compare_tcl 让 tclsh 根据 info complete 识别完整命令边界，仅跳过边界处的注释行。
+# proc 或 braced 数据块内部的注释不会被误删，代码漂移会返回非零。
+def compare_tcl(original, copy, timeout):
+    result = run_process(
+        [tclsh_path()],
+        timeout,
+        TCL_COMPARE,
+        {"CHIP_LEFT": str(Path(original).resolve()), "CHIP_RIGHT": str(Path(copy).resolve())},
+    )
+    return {"equal": result["returncode"] == 0, "method": "tclsh_info_complete_normalization", "detail": result}
+
+
+# compare_shell 对两个文件分别执行 bash -n，后续再由 run_dual 比较同输入行为。
+def compare_shell(original, copy, timeout):
+    left = static_check("shell", original, timeout)
+    right = static_check("shell", copy, timeout)
+    passed = left["returncode"] == 0 and right["returncode"] == 0
+    return {"equal": passed, "method": "bash_parse_and_behavior", "detail": {"original": left, "copy": right}}
+
+
+# run_dual 先比较代码，再以相同条件执行原文件和副本；通过要求代码、退出码及 stdout 均符合契约。
+def run_dual(language, original, copy, expected_exit, stdout_contains, timeout, eda_required=False):
+    if language == "python":
+        comparison = compare_python(original, copy)
+    elif language == "tcl":
+        comparison = compare_tcl(original, copy, timeout)
+    else:
+        comparison = compare_shell(original, copy, timeout)
+    left = run_single(language, original, "execute", expected_exit, stdout_contains, timeout)
+    right = run_single(language, copy, "execute", expected_exit, stdout_contains, timeout)
+    behavior_equal = left["result"]["returncode"] == right["result"]["returncode"] and left["result"]["stdout"] == right["result"]["stdout"]
+    passed = comparison["equal"] and behavior_equal and left["status"] == "PASS_LOCAL" and right["status"] == "PASS_LOCAL"
+    status = "PASS_LOCAL" if passed else "FAIL"
+    if passed and eda_required:
+        status = "BLOCKED_EDA"
+    return {
+        "status": status,
+        "language": language,
+        "original": str(Path(original).resolve()),
+        "copy": str(Path(copy).resolve()),
+        "comparison": comparison,
+        "behavior_equal": behavior_equal,
+        "original_result": left,
+        "copy_result": right,
+        "scope": "local_only_eda_not_run" if eda_required else "local_dual_contract_only",
+    }
+
+
+# runtime_smoke 验证便携 Tcl 版本和 init.tcl 脚本库，确保不是只有 exe 的残缺运行时。
+def runtime_smoke(timeout):
+    expression = 'puts "RUNTIME_OK patch=[info patchlevel] library=[file exists [file join $tcl_library init.tcl]]"\nexit 0\n'
+    result = run_process([tclsh_path()], timeout, expression)
+    passed = result["returncode"] == 0 and "RUNTIME_OK" in result["stdout"] and "library=1" in result["stdout"]
+    return {"status": "PASS_LOCAL" if passed else "FAIL", "result": result}
+
+
+# self_test 执行固定正向、负向、代码漂移和 EDA 边界用例；显式指定 output 时才写入实测 JSON。
+def self_test(output, timeout):
+    cases = json.loads(CASES_PATH.read_text(encoding="utf-8"))
+    results = [runtime_smoke(timeout)]
+    for case in cases["dual_cases"]:
+        result = run_dual(
+            case["language"],
+            FIXTURE_ROOT / case["original"],
+            FIXTURE_ROOT / case["copy"],
+            case["expected_exit"],
+            case["stdout_contains"],
+            timeout,
+        )
+        result["id"] = case["id"]
+        results.append(result)
+    for case in cases["negative_dual_cases"]:
+        result = run_dual(
+            case["language"],
+            FIXTURE_ROOT / case["original"],
+            FIXTURE_ROOT / case["copy"],
+            case["expected_exit"],
+            case["stdout_contains"],
+            timeout,
+        )
+        detected = result["status"] == "FAIL" and not result["comparison"]["equal"]
+        result["negative_case_detected"] = detected
+        result["status"] = "PASS_LOCAL" if detected else "FAIL"
+        result["id"] = case["id"]
+        results.append(result)
+    for case in cases["eda_boundary_cases"]:
+        result = run_dual(
+            case["language"],
+            FIXTURE_ROOT / case["original"],
+            FIXTURE_ROOT / case["copy"],
+            case["expected_exit"],
+            case["stdout_contains"],
+            timeout,
+            True,
+        )
+        result["id"] = case["id"]
+        results.append(result)
+    for case in cases["negative_cases"]:
+        result = run_single(
+            case["language"],
+            FIXTURE_ROOT / case["path"],
+            case["mode"],
+            case["expected_exit"],
+            case["stdout_contains"],
+            timeout,
+        )
+        result["id"] = case["id"]
+        results.append(result)
+    passed = all(item["status"] in {"PASS_LOCAL", "BLOCKED_EDA"} for item in results)
+    report = {
+        "status": "PASS_LOCAL" if passed else "FAIL",
+        "suite": "script_validation_environment_v1",
+        "case_count": len(results),
+        "results": results,
+        "eda_status": "BLOCKED_EDA",
+        "eda_note": "No Innovus command, database, warning, error, timing, DRC/LVS, or IR/EM validation is claimed.",
+    }
+    if output:
+        destination = Path(output).resolve()
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        report["output"] = str(destination)
+    return report, 0 if passed else 1
+
+
+# emit 统一输出稳定 JSON，并返回请求对应的进程退出码。
+def emit(payload, exit_code):
+    print(json.dumps(payload, ensure_ascii=False, indent=2))
+    return exit_code
+
+
+# main 解析并分发显式动作，不隐式安装运行时、写报告或调用 EDA 工具。
+def main():
+    parser = argparse.ArgumentParser(description="Validate Tcl, Python, and Shell scripts locally")
+    subparsers = parser.add_subparsers(dest="action", required=True)
+    run_parser = subparsers.add_parser("run")
+    run_parser.add_argument("path")
+    run_parser.add_argument("--language", choices=["tcl", "python", "shell"], required=True)
+    run_parser.add_argument("--mode", choices=["execute", "complete"], default="execute")
+    run_parser.add_argument("--expect-exit", type=int, default=0)
+    run_parser.add_argument("--stdout-contains", default="")
+    run_parser.add_argument("--timeout", type=int, default=30)
+    run_parser.add_argument("--eda-required", action="store_true")
+    dual_parser = subparsers.add_parser("dual")
+    dual_parser.add_argument("original")
+    dual_parser.add_argument("copy")
+    dual_parser.add_argument("--language", choices=["tcl", "python", "shell"], required=True)
+    dual_parser.add_argument("--expect-exit", type=int, default=0)
+    dual_parser.add_argument("--stdout-contains", default="")
+    dual_parser.add_argument("--timeout", type=int, default=30)
+    dual_parser.add_argument("--eda-required", action="store_true")
+    self_parser = subparsers.add_parser("self-test")
+    self_parser.add_argument("--output")
+    self_parser.add_argument("--timeout", type=int, default=30)
+    args = parser.parse_args()
+    try:
+        if args.action == "run":
+            result = run_single(args.language, args.path, args.mode, args.expect_exit, args.stdout_contains, args.timeout, args.eda_required)
+            return emit(result, 0 if result["status"] in {"PASS_LOCAL", "BLOCKED_EDA"} else 1)
+        if args.action == "dual":
+            result = run_dual(args.language, args.original, args.copy, args.expect_exit, args.stdout_contains, args.timeout, args.eda_required)
+            return emit(result, 0 if result["status"] in {"PASS_LOCAL", "BLOCKED_EDA"} else 1)
+        report, code = self_test(args.output, args.timeout)
+        return emit(report, code)
+    except (OSError, RuntimeError, ValueError, SyntaxError, subprocess.SubprocessError) as exc:
+        return emit({"status": "FAIL", "error": str(exc)}, 1)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

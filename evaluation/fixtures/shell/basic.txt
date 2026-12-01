@@ -1,0 +1,12 @@
+# 本文件为同名脚本的阅读副本，代码与原文件完全一致，仅注释为中文且更详细。
+#!/usr/bin/env bash
+# 基础 Shell 样例验证双文件在相同输入下的输出和退出码一致。
+# 数组遍历执行累加，label 中的井号是字符串数据，不得被注释处理逻辑删除。
+set -euo pipefail
+values=(1 2 3)
+total=0
+label='a#b'
+for value in "${values[@]}"; do
+    total=$((total + value))
+done
+printf 'SHELL_BASIC_OK total=%s label=%s\n' "$total" "$label"

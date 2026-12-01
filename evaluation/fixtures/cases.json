@@ -1,0 +1,83 @@
+{
+  "schema_version": "1.0",
+  "dual_cases": [
+    {
+      "id": "TCL_BASIC_DUAL",
+      "language": "tcl",
+      "original": "tcl/basic.tcl",
+      "copy": "tcl/basic.txt",
+      "expected_exit": 0,
+      "stdout_contains": "TCL_BASIC_OK value=6"
+    },
+    {
+      "id": "TCL_EDA_MOCK_DUAL",
+      "language": "tcl",
+      "original": "tcl/eda_mock.tcl",
+      "copy": "tcl/eda_mock.txt",
+      "expected_exit": 0,
+      "stdout_contains": "EDA_MOCK_OK objects=2 placed=1 routed=1"
+    },
+    {
+      "id": "PYTHON_BASIC_DUAL",
+      "language": "python",
+      "original": "python/basic.py",
+      "copy": "python/basic.txt",
+      "expected_exit": 0,
+      "stdout_contains": "PYTHON_BASIC_OK total=6 label=a#b"
+    },
+    {
+      "id": "SHELL_BASIC_DUAL",
+      "language": "shell",
+      "original": "shell/basic.sh",
+      "copy": "shell/basic.txt",
+      "expected_exit": 0,
+      "stdout_contains": "SHELL_BASIC_OK total=6 label=a#b"
+    }
+  ],
+  "negative_dual_cases": [
+    {
+      "id": "TCL_CODE_DRIFT_DETECTED",
+      "language": "tcl",
+      "original": "tcl/basic.tcl",
+      "copy": "tcl/basic_changed.tcl",
+      "expected_exit": 0,
+      "stdout_contains": "TCL_BASIC_OK"
+    }
+  ],
+  "eda_boundary_cases": [
+    {
+      "id": "EDA_STATUS_REMAINS_BLOCKED",
+      "language": "tcl",
+      "original": "tcl/eda_mock.tcl",
+      "copy": "tcl/eda_mock.txt",
+      "expected_exit": 0,
+      "stdout_contains": "EDA_MOCK_OK objects=2 placed=1 routed=1"
+    }
+  ],
+  "negative_cases": [
+    {
+      "id": "TCL_INCOMPLETE_DETECTED",
+      "language": "tcl",
+      "path": "tcl/incomplete.tcl",
+      "mode": "complete",
+      "expected_exit": 2,
+      "stdout_contains": "complete=0"
+    },
+    {
+      "id": "PYTHON_SYNTAX_ERROR_DETECTED",
+      "language": "python",
+      "path": "python/syntax_error.py",
+      "mode": "complete",
+      "expected_exit": 2,
+      "stdout_contains": "syntax_ok=0"
+    },
+    {
+      "id": "SHELL_SYNTAX_ERROR_DETECTED",
+      "language": "shell",
+      "path": "shell/syntax_error.sh",
+      "mode": "complete",
+      "expected_exit": 2,
+      "stdout_contains": ""
+    }
+  ]
+}

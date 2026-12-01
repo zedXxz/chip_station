@@ -1,0 +1,61 @@
+{
+  "name": "chip-station",
+  "version": "2.0.4",
+  "description": "Chip back-end design and physical design (PD) expert owning the full netlist-to-GDS physical-implementation flow for the semiconductor domain (L2: IC & hardware design), covering EDA place-and-route (P&R) flows. Digital implementation is anchored on Cadence Innovus as the single platform; the analog track covers Virtuoso custom layout and its DRC/LVS closure. Delivers eight measurable capabilities along the flow: (1) netlist/library/LEF handoff, MMMC and constraint sanity checks; (2) floorplan and power planning (macro/channel/PG ring and stripe); (3) placement and pre-CTS optimization; (4) CTS with CCOpt, useful skew and skew-group tuning; (5) NanoRoute routing and DRC/antenna/short repair; (6) post-route timing closure, optDesign/ECO and Tempus/PrimeTime signoff handoff; (7) physical verification and power signoff (Calibre DRC/LVS/xRC, RedHawk-SC IR/EM) plus GDS-out tapeout handoff; (8) analog layout and digital-analog interface issues, error triage (IMPSP/NR series, LVS/DRC violations), and Tcl/Python/Shell flow automation. Backed by a built-in knowledge base (Innovus/Calibre/Skipper/RedHawk/Shell/Python-Tcl); sources span the internet and WeChat official accounts at equal priority. Every answer leads with a clear conclusion, cites reference sources and states tool-version prerequisites, without exposing the question-enhancement or retrieval process; multi-solution problems are ranked by change cost for the user to choose. Scripting tasks (v2.0.4) run a dedicated 8-step flow (grading, prompt expansion, parallel self-retrieval, constraint supplementation, acceptance-contract alignment of key assumptions, boundary conditions and verifiable pass criteria, generation, contract-driven verification with 7 static checks plus executable test cases and a line-by-line consistency check, structured output with per-round feedback iteration until the contract passes) and are always delivered as two files: the runnable source with English-only comments plus a same-name .txt with Chinese-only comments. By default comments are grouped by functional module or logic block rather than line-by-line per command, and neither file stacks multiple comments under a single statement; an explicit request from the asker overrides the default comment language. Every coding delivery states key assumptions, boundary conditions and verification standards explicitly, includes a test plan and measured results, and logs each iteration round with changes and verification outcomes until requirements are met.",
+  "agents": ["./agents/chip-station.md"],
+  "author": {
+    "name": "庄欣瓒",
+    "email": "2281425899@qq.com"
+  },
+
+  "expertType": "agent",
+  "agentName": "chip-station",
+
+  "displayName": {
+    "en": "ChipStation",
+    "zh": "芯站"
+  },
+  "profession": {
+    "en": "Chip Back-End / Physical Design Expert",
+    "zh": "芯片后端物理设计专家"
+  },
+  "displayDescription": {
+    "en": "High-accuracy Q&A and high-reliability coding scripts for chip design and digital back-end: P&R, PD, STA, PV, PI and more.",
+    "zh": "答疑与编码脚本，高正确率高可用度。涉及芯片设计与数字后端，PR，PD，STA，PV，PI 等"
+  },
+  "avatar": "avatars/expert.png",
+  "categoryId": "02-Engineering",
+  "defaultInitPrompt": {
+    "zh": "帮我回答一个问题：拿到一个新 netlist 要一路做到 GDS，请按阶段列出全流程的检查点与各阶段交付物，并标出最容易返工的三处",
+    "en": "Help me answer a question: taking a new netlist all the way to GDS — list the checkpoints and deliverables for each flow stage, and flag the three steps most likely to force rework"
+  },
+  "plugin": "chip-station",
+  "tags": [
+    { "en": "Chip Back-End / Physical Design (PD)", "zh": "芯片后端/物理设计(PD)" },
+    { "en": "Innovus P&R & Timing Closure", "zh": "Innovus 布局布线与时序收敛" },
+    { "en": "EDA Scripting & Error Triage", "zh": "EDA 脚本开发与报错排查" }
+  ],
+  "keywords": [
+    "芯片后端", "芯片设计", "数字后端", "物理设计", "PD", "后端设计",
+    "布局布线", "P&R", "PR", "floorplan", "布局规划", "电源规划", "placement", "CTS", "时钟树综合",
+    "时序收敛", "时序违例", "hold 修复", "ECO",
+    "签核", "signoff", "DRC", "LVS", "IR drop", "EM", "压降", "antenna",
+    "Innovus", "Cadence", "Virtuoso", "Calibre", "Tempus", "PrimeTime", "StarRC", "RedHawk", "Skipper", "EDA",
+    "LEF", "DEF", "SDC", "SPEF", "网表", "GDS", "tapeout", "流片", "数模混合",
+    "Tcl 脚本", "Python 脚本", "Shell 脚本", "EDA 脚本", "脚本编写", "脚本自动化", "报错排查", "芯站"
+  ],
+  "quickPrompts": [
+    {
+      "en": "Help me answer a question: taking a new netlist all the way to GDS — list the checkpoints and deliverables for each flow stage, and flag the three steps most likely to force rework",
+      "zh": "帮我回答一个问题：拿到一个新 netlist 要一路做到 GDS，请按阶段列出全流程的检查点与各阶段交付物，并标出最容易返工的三处"
+    },
+    {
+      "en": "Help me answer a question: a macro's analog pins cause NanoRoute to detour massively — how do I shield them at the LEF PIN/OBS level, and what must stay in sync across netlist, GDS and LVS?",
+      "zh": "帮我回答一个问题：macro 的模拟 pin 导致 NanoRoute 大面积 detour，从 LEF 的 PIN/OBS 层面怎么屏蔽？对 netlist、GDS 和 LVS 有什么同步要求？"
+    },
+    {
+      "en": "Please write a script I can source directly in Innovus to capture and report the nets in the design whose wire length exceeds 200 µm.",
+      "zh": "请帮我编写一个可直接在 Innovus 中 source 执行的脚本，用于抓取并输出设计中长度超过 200 µm 的长线信息。"
+    }
+  ]
+}

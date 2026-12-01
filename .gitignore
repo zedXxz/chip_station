@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+*.bak
+.installing-*
+evaluation/results/
+bin/runtime/win-x64/

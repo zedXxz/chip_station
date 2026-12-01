@@ -1,0 +1,26 @@
+# 本文件为同名脚本的阅读副本，代码与原文件完全一致，仅注释为中文且更详细。
+# 模拟 EDA 样例仅验证 Tcl 控制流、续行、braced 数据和 proc 调用，不代表 Innovus 已验证。
+# set_db、get_db、place_design、route_design 都是本地桩，返回固定数据以便形成可重复结果。
+proc set_db {args} {
+    return 1
+}
+proc get_db {args} {
+    return [list block_a block_b]
+}
+proc place_design {args} {
+    return 1
+}
+proc route_design {args} {
+    return 1
+}
+# run_flow 依次读取模拟对象、执行布局与布线桩，并输出对象数和两个步骤的返回值。
+proc run_flow {} {
+    set config [list effort high \
+        timing_driven true]
+    set objects [get_db designs .]
+    set placed [place_design {*}$config]
+    set routed [route_design]
+    puts "EDA_MOCK_OK objects=[llength $objects] placed=$placed routed=$routed"
+}
+run_flow
+exit 0

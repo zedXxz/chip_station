@@ -1,0 +1,18 @@
+{
+  "agent_version": "2.0.4",
+  "regression_suite_version": "1.4.0",
+  "regression_case_count": 43,
+  "portable_tcl_version": "8.6.18",
+  "local_self_test": {
+    "status": "PASS_LOCAL",
+    "passed": 10,
+    "total": 10,
+    "original_checker": "PASS_LOCAL",
+    "chinese_comment_copy": "PASS_LOCAL",
+    "python_dual_ast_equal": true
+  },
+  "agent_behavioral_regression": "not_run",
+  "innovus_status": "BLOCKED_EDA",
+  "python_branch_coverage": "not_measured",
+  "updated_at": "2026-12-01"
+}

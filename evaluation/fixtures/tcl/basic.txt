@@ -1,0 +1,13 @@
+# 本文件为同名脚本的阅读副本，代码与原文件完全一致，仅注释为中文且更详细。
+# 基础 Tcl 样例用于验证便携运行时、中文注释副本及双文件行为一致性。
+# calculate 接收数值列表，遍历累加后返回总和；空列表返回 0，非数值输入由 expr 报错。
+proc calculate {items} {
+    set total 0
+    foreach item $items {
+        set total [expr {$total + $item}]
+    }
+    return $total
+}
+set result [calculate [list 1 2 3]]
+puts "TCL_BASIC_OK value=$result"
+exit 0
